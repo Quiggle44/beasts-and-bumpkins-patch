@@ -8,11 +8,10 @@
 ![Architecture: x86 (32-bit)](https://img.shields.io/badge/arch-x86%20(32--bit)-lightgrey)
 <!-- ![Release](https://img.shields.io/github/v/release/<owner>/<repo>) -->
 
-<!-- Screenshot placeholder — replace with a real in-game screenshot -->
 <p align="center">
-  <img src="docs/screenshot.png" alt="Beasts and Bumpkins running fullscreen on Windows 11" width="720">
+  <img src="docs/launcher.png" alt="Beasts and Bumpkins patch launcher" width="480">
   <br>
-  <em>(screenshot placeholder)</em>
+  <em>The patch launcher — pick aspect ratio, render resolution, upscale filter and options, then Play.</em>
 </p>
 
 ---
