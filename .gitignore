@@ -1,0 +1,43 @@
+# ============================================================================
+# Asset-exclusion policy (CRITICAL)
+#
+# This repository is a CLEAN patcher. It must NEVER contain any copyrighted
+# asset from the game "Beasts and Bumpkins" (EA / Worldweaver Productions):
+# no game executable, no art/sprite packs, no videos, no soundtrack.
+# The rules below exist to make it hard to accidentally commit such files.
+# Double-check `git status` before every commit and release.
+# ============================================================================
+
+# --- Game executables (NEVER commit; the user supplies their own) ---
+BEASTS*.exe
+BEASTS*.EXE
+
+# --- Game asset containers / media (copyrighted EA content) ---
+*.box
+*.BOX
+*.vid
+*.VID
+
+# --- Soundtrack (copyrighted; users rip their own from the original CD) ---
+Music/
+*.ogg
+*.OGG
+
+# --- Build outputs and release staging (publish via GitHub Releases) ---
+release/
+payload/
+
+# --- Working / input scratch folders ---
+work/
+input/
+
+# --- Compiled object files / intermediates ---
+*.o
+*.obj
+*.res
+*.res.o
+
+# --- Misc build artifacts ---
+*.exe
+*.dll
+*.zip
