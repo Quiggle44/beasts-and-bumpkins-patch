@@ -29,8 +29,8 @@ Concretely, on first run the launcher:
 1. Locates the user's game install (the folder with `BEASTS.EXE`).
 2. Verifies the EXE's MD5 and **backs up** the pristine `BEASTS.EXE` to `BEASTS_original.exe`.
 3. Applies the shipped `beasts.bbp` diff against that pristine EXE to produce the patched EXE.
-4. Copies in the runtime files (cnc-ddraw `ddraw.dll` + `Shaders\`, the music `winmm.dll`, and the system winmm as `winmm_orig.dll`); `ddraw.ini` is generated per launch.
-5. Configures the registry.
+4. Copies in the runtime files (cnc-ddraw `ddraw.dll` + `Shaders\`, the music `winmm.dll`, and the system winmm as `winmm_orig.dll`); `ddraw.ini` is generated per launch. (On Linux: see *Linux launcher* below.)
+5. Configures the registry (data-file paths, install location, and the game `Language` 0–4 with the matching `SPEECHn.BOX` / `MISTEXTn.BOX` — see *Game languages* in the README).
 
 Because the launcher keeps the original backup, the process is reversible.
 
@@ -81,7 +81,32 @@ The patch ships **only this playback DLL**. The soundtrack itself is EA's copyri
 
 ---
 
-## 5. EXE fixes (baked into the binary diff)
+## 5. Linux launcher (Wine)
+
+`bb_launcher.py` (started by `BeastsLauncher.sh`) is a Python/Tkinter port of
+`bb_launcher.ps1`. The game itself still runs as a Windows program under Wine;
+only the launcher is native:
+
+- **Same patching:** it applies `beasts.bbp` with the same `BBPATCH1` logic and
+  MD5 checks, backs up `BEASTS_original.exe`, and flips the same intro-video and
+  developer-mode bytes — the resulting `BEASTS.EXE` is byte-identical to the one
+  produced by the Windows launcher for the same options.
+- **Same `ddraw.ini`:** generated with identical content.
+- **Registry:** the game's settings (data-file paths, install location,
+  `Language`, `DisplayWidth/Height`) are written into the **Wine** registry with
+  `wine reg import`. Unix paths are converted to the Windows paths Wine sees by
+  reading the prefix's `dosdevices` (`C:` = `drive_c`, `Z:` = `/`, …).
+- **DLLs:** instead of swapping files, it starts the game with
+  `WINEDLLOVERRIDES=ddraw=n,b;winmm=n,b` (music on) or `winmm=b` (music off),
+  so Wine uses the patch's cnc-ddraw and music proxy from the game folder.
+  The music proxy forwards everything except CD audio to `winmm_orig.dll`, which
+  on Linux is a copy of **Wine's own** 32-bit `winmm.dll` (taken from the prefix's
+  `syswow64`/`system32`, or from Wine's `i386-windows` library folder).
+- File names are matched case-insensitively, since CD files are often upper-case.
+
+---
+
+## 6. EXE fixes (baked into the binary diff)
 
 The binary diff applies a small number of targeted fixes to the game executable. These are the authors' own changes; they are what the shipped diff encodes.
 

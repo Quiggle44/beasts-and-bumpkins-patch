@@ -34,6 +34,7 @@ python --version
 ```
 src/launcher/   launcher.c (+ launcher.rc, BEASTS.ICO)  — native EXE launcher
 src/launcher/   bb_launcher.ps1                          — GUI launcher (ships in data/)
+src/launcher/   bb_launcher.py, BeastsLauncher.sh        — Linux launcher (Python, no build step)
 src/winmm/      player.c, stb_vorbis.c, winmm.def        — the OGG music proxy DLL
 src/patcher/    make_patch.py                            — build-time patch generator
 src/patcher/    Apply-BinaryPatch.ps1                    — reference applier (also inlined in the launcher)
@@ -70,15 +71,18 @@ i686-w64-mingw32-gcc src/launcher/launcher.c \
 A `winmm.dll` proxy that decodes OGG (via stb_vorbis) and plays it through
 `waveOut`, intercepting the game's MCI `cdaudio` calls so the soundtrack plays
 without the CD. Built from `player.c` + `stb_vorbis.c`, exporting the needed
-symbols via `winmm.def`.
+symbols via `winmm.def` (`stb_vorbis.c` is compiled as part of `player.c`).
 
 ```sh
 i686-w64-mingw32-gcc -shared \
-    src/winmm/player.c src/winmm/stb_vorbis.c src/winmm/winmm.def \
+    src/winmm/player.c src/winmm/winmm.def \
     -o winmm.dll -O2 -s
 ```
 
 Notes:
+
+- `player.c` `#include`s `stb_vorbis.c`, so do **not** also pass `stb_vorbis.c`
+  on the command line (that defines every decoder symbol twice and the link fails).
 
 - `winmm.def` lists the exported functions so the game links against this proxy.
 - Calls the proxy does not handle are forwarded to the real system winmm, which
@@ -128,12 +132,14 @@ the round-trip reproduces the target byte-for-byte.
 
 ## Assembling the release ZIP
 
-The end-user download is a single ZIP containing exactly two items:
+The end-user download is a single ZIP containing:
 
 ```
 BeastsLauncher.exe
+BeastsLauncher.sh       # Linux launcher entry point (keep it executable)
 data\
 ├── bb_launcher.ps1     # GUI launcher (UTF-8 with BOM)
+├── bb_launcher.py      # Linux launcher (Python 3 + Tkinter)
 ├── beasts.bbp          # binary diff for BEASTS.EXE (BBPATCH1)
 ├── winmm.dll           # our OGG music proxy (built above)
 ├── ddraw.dll           # cnc-ddraw (prebuilt, from upstream release)
@@ -148,11 +154,13 @@ music DLLs into the user's game folder and applies `beasts.bbp` there.
 mkdir -p release/data/Shaders
 cp BeastsLauncher.exe                  release/
 cp src/launcher/bb_launcher.ps1        release/data/      # ensure UTF-8 + BOM
+cp src/launcher/bb_launcher.py         release/data/
+cp src/launcher/BeastsLauncher.sh      release/ && chmod +x release/BeastsLauncher.sh
 cp data/beasts.bbp                     release/data/
 cp winmm.dll                           release/data/
 cp third_party/cnc-ddraw/ddraw.dll     release/data/
 cp -r third_party/cnc-ddraw/Shaders/*  release/data/Shaders/
-cd release && zip -r ../BeastsAndBumpkins-Patch.zip BeastsLauncher.exe data
+cd release && zip -r ../BeastsAndBumpkins-Patch.zip BeastsLauncher.exe BeastsLauncher.sh data
 ```
 
 ### Build-hygiene rules
@@ -163,3 +171,5 @@ cd release && zip -r ../BeastsAndBumpkins-Patch.zip BeastsLauncher.exe data
   no `.BOX`, no soundtrack/OGG. `.gitignore` enforces this — double-check before
   publishing.
 - `bb_launcher.ps1` must be saved as **UTF-8 with BOM** for Windows PowerShell 5.1.
+- Zip the release with Info-ZIP `zip` (not `Compress-Archive`) so `BeastsLauncher.sh`
+  keeps its executable bit; Linux users can always run `sh BeastsLauncher.sh` anyway.

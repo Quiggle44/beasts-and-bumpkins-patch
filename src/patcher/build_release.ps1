@@ -7,7 +7,9 @@
 #      developer mode OFF) so the shipped base is deterministic.
 #   3. Generate data\beasts.bbp (pristine -> canonical) via make_patch.py.
 #   4. Verify the patch reproduces the canonical target.
-#   5. Stage release\Beasts-and-Bumpkins-Patch\ (BeastsLauncher.exe + data\) and zip it.
+#   5. Stage release\Beasts-and-Bumpkins-Patch\ (BeastsLauncher.exe, BeastsLauncher.sh + data\) and zip it.
+#      Note: Compress-Archive drops the Unix executable bit of BeastsLauncher.sh;
+#      Linux users run it with `sh BeastsLauncher.sh` (or zip with Info-ZIP instead).
 
 $ErrorActionPreference = 'Stop'
 $P = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)   # ...\bb-dev\patch
@@ -64,7 +66,9 @@ New-Item -ItemType Directory -Force -Path (Join-Path $rel 'data') | Out-Null
 
 Copy-Item (Join-Path $P 'src\launcher\BeastsLauncher.exe') (Join-Path $rel 'BeastsLauncher.exe')
 $data = Join-Path $rel 'data'
-Copy-Item (Join-Path $P 'payload\data\bb_launcher.ps1') $data
+Copy-Item (Join-Path $P 'src\launcher\bb_launcher.ps1')  $data   # versioned source = shipped script
+Copy-Item (Join-Path $P 'src\launcher\bb_launcher.py')   $data   # Linux launcher
+Copy-Item (Join-Path $P 'src\launcher\BeastsLauncher.sh') (Join-Path $rel 'BeastsLauncher.sh')
 Copy-Item $bbp                                          $data
 Copy-Item (Join-Path $P 'payload\data\winmm.dll')       $data
 Copy-Item (Join-Path $P 'payload\data\ddraw.dll')       $data

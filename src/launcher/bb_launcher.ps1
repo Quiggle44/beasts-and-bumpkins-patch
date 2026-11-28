@@ -1,4 +1,8 @@
-﻿# Beasts and Bumpkins - modernization patch launcher (English).
+﻿# Beasts and Bumpkins - modernization patch launcher (multilingual game data).
+# Game language is detected from the data files in the game folder; each
+# language needs its SPEECHn.BOX + MISTEXTn.BOX pair (n = registry 'Language'):
+#   0 = English   1 = German   2 = French (also plays INTROF.VID)
+#   3 = Italian   4 = Spanish
 # Run under Windows PowerShell 5.1 (powershell.exe) for WinForms/Drawing.
 #
 # Layout (GitHub release):
@@ -42,7 +46,7 @@ function Show-Ask([string]$text, [string]$title = 'Beasts and Bumpkins') {
 $cfgPath = Join-Path $dir 'bb_launcher.cfg'
 $cfg = @{
     gamedir = ''; res = '640x480'; aspect = ''; windowed = '0'; integer = '0';
-    filter = 'smooth'; novideo = '0'; nomusic = '0'; devmode = '0'
+    filter = 'smooth'; novideo = '0'; nomusic = '0'; devmode = '0'; lang = ''
 }
 if (Test-Path $cfgPath) {
     foreach ($line in Get-Content $cfgPath) {
@@ -175,6 +179,60 @@ function Find-GameDir {
     return $null
 }
 
+# ---------------------------------------------------------------------------
+# Game language (which SPEECHn.BOX / MISTEXTn.BOX pair is present)
+# ---------------------------------------------------------------------------
+# Language indexes as used by BEASTS.EXE (registry value 'Language'): the game
+# switches on 0..4 to load eng/ger/fre/ita/spa sound banks, and reads
+# strings<n>.txt from MISC.BOX (which holds all five). Only French has its own
+# intro video (INTROF.VID); the other languages play INTRO.VID.
+$langNames = @{ 0 = 'English'; 1 = 'Deutsch'; 2 = 'Francais'; 3 = 'Italiano'; 4 = 'Espanol' }
+$langCultures = @{ 'en' = 0; 'de' = 1; 'fr' = 2; 'it' = 3; 'es' = 4 }
+$langMax = 4
+function Get-LangName([int]$n) {
+    if ($langNames.ContainsKey($n)) { return "$($langNames[$n]) ($n)" }
+    return "Language $n"
+}
+
+function Get-MissingLangFiles([string]$gameDir, [int]$n) {
+    # names of the per-language files that are absent for language n
+    $miss = @()
+    foreach ($f in @("SPEECH$n.BOX", "MISTEXT$n.BOX")) {
+        if (-not $gameDir -or -not (Test-Path (Join-Path $gameDir $f))) { $miss += $f }
+    }
+    return $miss
+}
+
+function Get-AvailableLanguages([string]$gameDir) {
+    # returns sorted list of language indexes n for which speechN.box AND mistextN.box exist
+    $res = @()
+    if (-not $gameDir -or -not (Test-Path $gameDir)) { return @() }
+    for ($n = 0; $n -le $langMax; $n++) {
+        if (@(Get-MissingLangFiles $gameDir $n).Count -eq 0) { $res += $n }
+    }
+    return $res   # callers wrap with @() to always get a flat array
+}
+
+function Resolve-GameLanguage([string]$gameDir) {
+    # 1) saved choice if still valid; 2) the Windows display language if its data
+    # is installed; 3) a localized (non-English) language if present (a localized
+    # CD normally ships only its own language); 4) English.
+    $avail = @(Get-AvailableLanguages $gameDir)
+    if ($avail.Count -eq 0) { return $null }
+    if ($cfg.lang -ne '' -and $cfg.lang -ne $null) {
+        $saved = [int]$cfg.lang
+        if ($avail -contains $saved) { return $saved }
+    }
+    $ui = ''
+    try { $ui = [System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName } catch {}
+    if ($ui -and $langCultures.ContainsKey($ui) -and ($avail -contains $langCultures[$ui])) {
+        return $langCultures[$ui]
+    }
+    $nonEn = @($avail | Where-Object { $_ -ne 0 })
+    if ($nonEn.Count -gt 0) { return $nonEn[0] }
+    return $avail[0]
+}
+
 function Browse-ForGame {
     $ofd = New-Object System.Windows.Forms.OpenFileDialog
     $ofd.Title = 'Select your installed BEASTS.EXE'
@@ -221,14 +279,14 @@ function Install-Patch([string]$gameDir) {
     return (Show-Ask $msg)
 }
 
-function Initialize-Runtime([string]$gameDir) {
+function Initialize-Runtime([string]$gameDir, [int]$lang) {
     # registry (paths + install location)
     $k = 'HKCU:\Software\Worldweaver Productions\Beasts and Bumpkins'
     New-Item -Path $k -Force | Out-Null
-    Set-ItemProperty $k 'Speech'      "$gameDir\speech0.box"  -Type String
+    Set-ItemProperty $k 'Speech'      "$gameDir\speech$lang.box"  -Type String
     Set-ItemProperty $k 'Video'       "$gameDir\video.box"    -Type String
     Set-ItemProperty $k 'Missions'    "$gameDir\missions.box" -Type String
-    Set-ItemProperty $k 'MissionText' "$gameDir\mistext0.box" -Type String
+    Set-ItemProperty $k 'MissionText' "$gameDir\mistext$lang.box" -Type String
     Set-ItemProperty $k 'Audio'       "$gameDir\audio.box"    -Type String
     Set-ItemProperty $k 'Misc'        "$gameDir\misc.box"     -Type String
     Set-ItemProperty $k 'Working'     "$gameDir\"             -Type String
@@ -242,7 +300,7 @@ function Initialize-Runtime([string]$gameDir) {
     Set-ItemProperty $k 'InstallDir'   $instDir -Type String
     Set-ItemProperty $k 'Link'        ''   -Type String
     Set-ItemProperty $k 'Installed'   1    -Type DWord
-    Set-ItemProperty $k 'Language'    0    -Type DWord
+    Set-ItemProperty $k 'Language'    $lang -Type DWord
 
     # remove any Windows compatibility shim (conflicts with the ddraw wrapper)
     $L = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
@@ -265,11 +323,26 @@ function Initialize-Runtime([string]$gameDir) {
     $wmMusic = Join-Path $gameDir 'winmm_music.dll'
     if ((Test-Path $wmSrc) -and (-not (Test-Path $wmMusic))) { Copy-Item $wmSrc $wmMusic -Force }
     $wmOrig = Join-Path $gameDir 'winmm_orig.dll'
-    if (-not (Test-Path $wmOrig)) {
+    # A game folder shared with Linux may hold Wine's winmm.dll here (put there by
+    # the Linux launcher): it does not work on Windows, so put the system copy back.
+    if ((-not (Test-Path $wmOrig)) -or (Test-WineDll $wmOrig)) {
         $sys = Join-Path $env:WINDIR 'SysWOW64\winmm.dll'
         if (-not (Test-Path $sys)) { $sys = Join-Path $env:WINDIR 'System32\winmm.dll' }
         Copy-Item $sys $wmOrig -Force
     }
+}
+
+# Wine's own DLLs carry the text "Wine builtin DLL" / "Wine placeholder DLL" at offset 0x40.
+function Test-WineDll([string]$path) {
+    try {
+        $fs = [System.IO.File]::OpenRead($path)
+        try {
+            $b = New-Object byte[] 0x60
+            [void]$fs.Read($b, 0, $b.Length)
+        } finally { $fs.Dispose() }
+        $t = [System.Text.Encoding]::ASCII.GetString($b, 0x40, 20)
+        return ($t.StartsWith('Wine builtin DLL') -or $t.StartsWith('Wine placeholder DLL'))
+    } catch { return $false }
 }
 
 # ---------------------------------------------------------------------------
@@ -457,8 +530,28 @@ function Start-Game {
     $exe = Join-Path $gameDir 'BEASTS.EXE'
     if (-not (Test-Path $exe)) { Show-Msg "BEASTS.EXE not found in:`n$gameDir"; return $false }
 
+    if ($cfg.lang -ne '' -and $cfg.lang -ne $null) {
+        $want = [int]$cfg.lang
+        $miss = @(Get-MissingLangFiles $gameDir $want)
+        if ($miss.Count -gt 0) {
+            $list = $miss -join ', '
+            Show-Msg ("$(Get-LangName $want): missing files / fichiers manquants :`n$list`n`n" +
+                      "Copy them from a CD of that language into the game folder:`n" +
+                      "Copiez-les depuis un CD de cette langue dans le dossier du jeu :`n$gameDir")
+            return $false
+        }
+    }
+    $lang = Resolve-GameLanguage $gameDir
+    if ($lang -eq $null) {
+        Show-Msg ("No game language data found in:`n$gameDir`n`n" +
+                  "Expected a SPEECHn.BOX + MISTEXTn.BOX pair, n = 0 English, " +
+                  "1 German, 2 French, 3 Italian, 4 Spanish.")
+        return $false
+    }
+    $cfg.lang = "$lang"
+
     if (-not (Install-Patch $gameDir)) { return $false }
-    Initialize-Runtime $gameDir
+    Initialize-Runtime $gameDir $lang
 
     $rparts = $cfg.res -split 'x'
     $gameW = [int]$rparts[0]; $gameH = [int]$rparts[1]
@@ -508,7 +601,7 @@ $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 $form.MinimizeBox = $false
-$form.ClientSize = New-Object System.Drawing.Size(460, 470)
+$form.ClientSize = New-Object System.Drawing.Size(460, 534)
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 
 function New-Group($text, $x, $y, $w, $h) {
@@ -539,11 +632,41 @@ $btnBrowse.Add_Click({
     $g = Browse-ForGame
     if ($g -and (Test-Path (Join-Path $g 'BEASTS.EXE'))) {
         $cfg.gamedir = $g; $lblGame.Text = $g; Save-Cfg
+        Update-LanguageList
     } elseif ($g) { Show-Msg "That folder has no BEASTS.EXE." }
 })
 
+# --- game language ---
+$gLang = New-Group 'Game language / Langue du jeu' 12 72 436 56
+New-Label $gLang 'Language:' 16 26 | Out-Null
+$cmbLang = New-Object System.Windows.Forms.ComboBox
+$cmbLang.DropDownStyle = 'DropDownList'
+$cmbLang.Location = New-Object System.Drawing.Point(110, 23)
+$cmbLang.Size = New-Object System.Drawing.Size(310, 24)
+$cmbLang.DropDownWidth = 420
+$gLang.Controls.Add($cmbLang)
+$script:langValues = @()
+function Update-LanguageList {
+    # Always offer the five game languages (0..4). Languages whose data files are
+    # not in the game folder are listed with the names of the missing files.
+    $cmbLang.Items.Clear()
+    $script:langValues = @(0..$langMax)
+    foreach ($n in $script:langValues) {
+        $label = Get-LangName $n
+        $miss = @(Get-MissingLangFiles $cfg.gamedir $n)
+        if ($miss.Count -gt 0) { $label += '  - manque / missing : ' + ($miss -join ', ') }
+        [void]$cmbLang.Items.Add($label)
+    }
+    $cur = Resolve-GameLanguage $cfg.gamedir
+    if ($cur -eq $null) { $cur = 0 }
+    $idx = [Array]::IndexOf($script:langValues, [int]$cur); if ($idx -lt 0) { $idx = 0 }
+    $cmbLang.SelectedIndex = $idx
+    $cmbLang.Enabled = $true
+}
+Update-LanguageList
+
 # --- resolution ---
-$gRes = New-Group 'Game resolution' 12 72 436 116
+$gRes = New-Group 'Game resolution' 12 136 436 116
 New-Label $gRes 'Aspect ratio:' 16 27 | Out-Null
 $cmbAspect = New-Object System.Windows.Forms.ComboBox
 $cmbAspect.DropDownStyle = 'DropDownList'
@@ -583,7 +706,7 @@ if ($cmbAspect.SelectedIndex -lt 0) { $cmbAspect.SelectedIndex = 0 }
 Update-ResolutionList
 
 # --- filter ---
-$gFilter = New-Group 'Upscale quality (filter)' 12 196 436 56
+$gFilter = New-Group 'Upscale quality (filter)' 12 260 436 56
 New-Label $gFilter 'Filter:' 16 26 | Out-Null
 $cmbFilter = New-Object System.Windows.Forms.ComboBox
 $cmbFilter.DropDownStyle = 'DropDownList'
@@ -600,7 +723,7 @@ $cmbFilter.SelectedIndex = $fi
 $gFilter.Controls.Add($cmbFilter)
 
 # --- extra options ---
-$gExtra = New-Group 'Options' 12 260 436 150
+$gExtra = New-Group 'Options' 12 324 436 150
 $chkWindowed = New-Check $gExtra 'Windowed mode (window instead of fullscreen)'   16 26  ($cfg.windowed -eq '1')
 $chkInteger  = New-Check $gExtra 'Integer scaling (sharp pixels)'                 16 50  ($cfg.integer  -eq '1')
 $chkNoVideo  = New-Check $gExtra 'Disable intro videos (EA logo and intro)'       16 74  ($cfg.novideo  -eq '1')
@@ -609,12 +732,12 @@ $chkDevMode  = New-Check $gExtra 'Developer mode (q = objects/FPS overlay)'     
 
 # --- buttons ---
 $btnPlay = New-Object System.Windows.Forms.Button
-$btnPlay.Text = 'Play'; $btnPlay.Location = New-Object System.Drawing.Point(252, 422)
+$btnPlay.Text = 'Play'; $btnPlay.Location = New-Object System.Drawing.Point(252, 486)
 $btnPlay.Size = New-Object System.Drawing.Size(120, 34)
 $btnPlay.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
 $form.Controls.Add($btnPlay)
 $btnClose = New-Object System.Windows.Forms.Button
-$btnClose.Text = 'Close'; $btnClose.Location = New-Object System.Drawing.Point(380, 422)
+$btnClose.Text = 'Close'; $btnClose.Location = New-Object System.Drawing.Point(380, 486)
 $btnClose.Size = New-Object System.Drawing.Size(68, 34)
 $form.Controls.Add($btnClose)
 
@@ -628,6 +751,9 @@ function Read-Gui {
     $cfg.nomusic  = if ($chkNoMusic.Checked)  { '1' } else { '0' }
     $cfg.devmode  = if ($chkDevMode.Checked)  { '1' } else { '0' }
     $cfg.filter   = $filterValues[$cmbFilter.SelectedIndex]
+    if ($script:langValues.Count -gt 0 -and $cmbLang.SelectedIndex -ge 0) {
+        $cfg.lang = "$($script:langValues[$cmbLang.SelectedIndex])"
+    }
 }
 $btnPlay.Add_Click({ Read-Gui; if (Start-Game) { $form.Close() } })
 $btnClose.Add_Click({ $form.Close() })
