@@ -12,7 +12,7 @@
 <!-- ![Release](https://img.shields.io/github/v/release/<owner>/<repo>) -->
 
 <p align="center">
-  <img src="docs/launcher.png" alt="Beasts and Bumpkins patch launcher" width="480">
+  <img src="docs/Launcher.png" alt="Beasts and Bumpkins patch launcher" width="480">
   <br>
   <em>The patch launcher — pick game language, aspect ratio, render resolution, upscale filter and options, then Play.</em>
 </p>
@@ -58,23 +58,42 @@ It ships **no copyrighted EA assets** — no game code, no art, no soundtrack. Y
 - **Windows 10 or 11, 64-bit** — or **Linux with Wine** (see [Linux](#linux-wine)).
 - The game and all patch components are 32-bit x86; they run on 64-bit Windows without extra steps.
 
+### Game files needed in the game folder
+
+The patched game no longer reads anything from the CD: the launcher points the game at its own folder for **all** of its data. A *minimal* install from the CD leaves the videos and some `.BOX` archives on the disc, so **copy every `.BOX` and `.VID` file from the root of the CD into the game folder** (next to `BEASTS.EXE`). If one is missing, the game may stop or stay on a black screen when it needs that file (for example a mission video).
+
+| Files | What they are | Needed |
+| --- | --- | --- |
+| `BEASTS.EXE` | the game (patched by the launcher) | yes |
+| `MISC.BOX`, `MISSIONS.BOX`, `VIDEO.BOX` | menu texts (all languages), missions, video index | yes |
+| `SPEECHn.BOX` + `MISTEXTn.BOX` | voices and mission texts of your language (`n` = 0 English, 1 German, 2 French, 3 Italian, 4 Spanish — see [Game languages](#game-languages)) | yes, at least one pair |
+| `EALOGO.VID`, `INTRO.VID` (`INTROF.VID` for French) | intro videos | yes, unless *Disable intro videos* is ticked |
+| `M3.VID` … `M29.VID` (13 files), `MAP1.VID` … `MAP30.VID` | mission and map videos shown between missions | yes |
+| `OUTRO.VID`, `CREDITS.VID` | ending and credits | yes |
+| `BBRBANK.FAT`, `BBSPRAUT.FAT`, `BBSUMMER.FAT`, `BBWINTER.FAT` | graphics banks (one per season) | yes |
+| `MIX.DAT`, `REFLECT.DAT`, `DARKNESS.LUD`, `QMIXER95.DLL` | data tables and the sound mixer | yes |
+| `SETUP.EXE`, `AUTORUN.*`, `DSETUP*.DLL`, `LEGAL.TXT` | CD installer and DirectX 5 setup | no |
+
+The simplest way: copy **the whole root of the CD** into one folder, then point the launcher at it. The patch itself contains none of these files — you need your own copy of the game.
+
 ---
 
 ## Installation / Usage
 
-1. Download the latest **GitHub Release** ZIP. It contains exactly two items:
-   - `BeastsLauncher.exe`
-   - a `data\` folder (runtime files: cnc-ddraw, the music DLL, the binary diff, the GUI launcher, default configs)
-2. Extract the ZIP anywhere you like.
-3. Run **`BeastsLauncher.exe`**.
-4. When prompted, **point the launcher at your game install** (the folder containing `BEASTS.EXE`).
-5. On first run the launcher will:
+1. Make sure your game folder holds all the game files listed above (`.BOX`, `.VID`, …).
+2. Download the latest **GitHub Release** ZIP. It contains:
+   - `BeastsLauncher.exe` (Windows) and `BeastsLauncher.sh` (Linux, see below)
+   - a `data\` folder (runtime files: cnc-ddraw, the music DLL, the binary diff, the launchers)
+3. Extract the ZIP anywhere you like — for example into the game folder itself.
+4. Run **`BeastsLauncher.exe`**.
+5. When prompted, **point the launcher at your game install** (the folder containing `BEASTS.EXE`).
+6. On first run the launcher will:
    - back up your original `BEASTS.EXE`,
    - apply the binary diff to produce the patched executable,
    - copy the runtime files into the game folder,
    - configure the registry,
    - launch the game.
-6. Pick your game language / aspect ratio / resolution / filter and play.
+7. Pick your game language / aspect ratio / resolution / filter and play.
 
 ---
 
@@ -96,7 +115,7 @@ The release ZIP also contains `BeastsLauncher.sh`, a Linux launcher with the sam
 
 **Install and play:**
 
-1. Copy the game from your CD into a folder — inside a Wine prefix (for example `~/.wine/drive_c/Beasts and Bumpkins`) or anywhere in your home folder. Installing it with the original `SETUP.EXE` under Wine also works.
+1. Copy the game from your CD into a folder, with all the [game files](#game-files-needed-in-the-game-folder) (every `.BOX` and `.VID`) — inside a Wine prefix (for example `~/.wine/drive_c/Beasts and Bumpkins`) or anywhere in your home folder. Installing it with the original `SETUP.EXE` under Wine also works.
 2. Extract the release ZIP anywhere.
 3. Run `sh BeastsLauncher.sh` (or `chmod +x BeastsLauncher.sh` once, then double-click / `./BeastsLauncher.sh`).
 4. If the game is not found automatically, select its `BEASTS.EXE`.

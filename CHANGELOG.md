@@ -1,5 +1,11 @@
 # Changelog
 
+## Documentation
+
+- README: new section *Game files needed in the game folder* — every `.BOX` and
+  `.VID` file from the CD must be in the game folder (a minimal install leaves
+  them on the disc, and the patched game no longer reads the CD).
+
 ## Linux launcher fixes
 
 ### Fixed
