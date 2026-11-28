@@ -1,4 +1,4 @@
-# Beasts and Bumpkins — Modern Windows Patch
+# Beasts and Bumpkins — Modern Linux & Windows Patch
 
 > An unofficial community patch that makes the 1997 real-time strategy game **Beasts and Bumpkins** run beautifully on Windows 10 and 11 — and on Linux with Wine.
 >
